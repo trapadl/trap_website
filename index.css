@@ -675,7 +675,8 @@ border: none;
 }
 .promo-slot.is-visible {
     display: block;
-    width: clamp(220px, 16vw, 260px);
+    width: clamp(286px, 20.8vw, 338px);
+    max-width: 100%;
 }
 .promo-slot a {
     display: block;
