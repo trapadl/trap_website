@@ -13,8 +13,9 @@
 //   alt      short description of the image, all lowercase
 //   caption  optional. short lowercase line shown under the image as a slow
 //            looping strip. omit the line, or set it to null, for no strip.
-//   link     optional. if set, the image opens this URL in a new tab.
-//            omit the line, or set it to null, for an image that does not link.
+//   link     optional. if set, the whole poster (image and caption) opens
+//            this URL in a new tab. omit the line, or set it to null, for
+//            an image that does not link.
 //   start    when the promo should appear, as ISO 8601 with an Adelaide offset
 //   end      when it should disappear, same format — or null to leave it on
 //
@@ -41,6 +42,7 @@ window.TRAP_PROMOS = [
     image: '/assets/promos/trap-out-happy-hour.jpg',
     alt: 'trap. out. happy hour 4-7 every day. $10 frozen slushies, $10 wines, $8 beer',
     caption: 'trap. out. happy hour 4-7 every day. $10 frozen slushies, $10 wines, $8 beer.',
+    link: 'https://www.instagram.com/trap.adl/',
     start: '2026-12-07T00:00:00+10:30',
     end: null
   },
@@ -49,6 +51,7 @@ window.TRAP_PROMOS = [
     image: '/assets/promos/jazz-house-jam.jpg',
     alt: 'jazz house jam. 7pm tuesday 15 december at trap.',
     caption: 'jazz house jam. tuesday 15 december from 7pm at trap.',
+    link: 'https://www.instagram.com/trap.adl/',
     start: '2026-12-07T00:00:00+10:30',
     end: '2026-12-16T00:00:00+10:30'
   }
