@@ -305,3 +305,110 @@ document.addEventListener('DOMContentLoaded', function () {
   var iframe = document.getElementById('bookingIframe');
   if (iframe) iframe.addEventListener('load', onBookingIframeLoad);
 });
+
+// ---------------------------------------------------------------------------
+// Homepage promo slots (see promos.js)
+// ---------------------------------------------------------------------------
+var PROMO_CHECK_MS = 60000;
+
+function isPromoPreview() {
+  try {
+    return new URLSearchParams(window.location.search).has('promo-preview');
+  } catch (e) {
+    return false;
+  }
+}
+
+function getPromoEntries() {
+  return Object.prototype.toString.call(window.TRAP_PROMOS) === '[object Array]'
+    ? window.TRAP_PROMOS
+    : [];
+}
+
+function isPromoActive(entry, now) {
+  var start;
+  var end;
+  if (!entry || !entry.image) return false;
+  start = Date.parse(entry.start);
+  end = Date.parse(entry.end);
+  if (isNaN(start) || isNaN(end)) return false;
+  return now >= start && now <= end;
+}
+
+function pickPromo(slot, now) {
+  var list = getPromoEntries();
+  var i;
+  var entry;
+  for (i = 0; i < list.length; i++) {
+    entry = list[i];
+    if (entry && entry.slot === slot && isPromoActive(entry, now)) {
+      return entry;
+    }
+  }
+  return null;
+}
+
+function trackPromoClick(entry) {
+  sendGtagEvent('promo_click', {
+    slot: entry.slot,
+    image: entry.image,
+    link: entry.link || ''
+  });
+}
+
+function renderPromoSlot(el, entry, previewLabel) {
+  var img;
+  var link;
+  if (!el) return;
+  el.className = 'promo-slot';
+  el.innerHTML = '';
+  el.onclick = null;
+
+  if (previewLabel) {
+    el.classList.add('is-visible', 'is-preview');
+    el.textContent = previewLabel;
+    return;
+  }
+
+  if (!entry) return;
+
+  el.classList.add('is-visible');
+  img = document.createElement('img');
+  img.src = entry.image;
+  img.alt = entry.alt || '';
+
+  if (entry.link) {
+    link = document.createElement('a');
+    link.href = entry.link;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.appendChild(img);
+    el.appendChild(link);
+  } else {
+    el.appendChild(img);
+  }
+
+  el.onclick = function () {
+    trackPromoClick(entry);
+  };
+}
+
+function updatePromos() {
+  var preview = isPromoPreview();
+  var now = Date.now();
+  renderPromoSlot(
+    document.getElementById('promo-left'),
+    pickPromo('left', now),
+    preview ? 'promo left.' : ''
+  );
+  renderPromoSlot(
+    document.getElementById('promo-right'),
+    pickPromo('right', now),
+    preview ? 'promo right.' : ''
+  );
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+  updatePromos();
+  setInterval(updatePromos, PROMO_CHECK_MS);
+});
