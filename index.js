@@ -305,3 +305,193 @@ document.addEventListener('DOMContentLoaded', function () {
   var iframe = document.getElementById('bookingIframe');
   if (iframe) iframe.addEventListener('load', onBookingIframeLoad);
 });
+
+// ---------------------------------------------------------------------------
+// Homepage promo slots (config: /promos.js)
+// ---------------------------------------------------------------------------
+var PROMO_REFRESH_MS = 60000;
+var promoRefreshTimer = null;
+
+function isPromoPreview() {
+  try {
+    return new URLSearchParams(window.location.search).has('promo-preview');
+  } catch (e) {
+    return /(?:\?|&)promo-preview(?:&|=|$)/.test(window.location.search);
+  }
+}
+
+function parsePromoTime(value) {
+  if (value == null || value === '') return null;
+  var t = Date.parse(value);
+  return isNaN(t) ? null : t;
+}
+
+function isPromoActive(entry, now) {
+  if (!entry || !entry.image) return false;
+  var start = parsePromoTime(entry.start);
+  if (start != null && now < start) return false;
+  var end = parsePromoTime(entry.end);
+  if (end != null && now >= end) return false;
+  return true;
+}
+
+function pickActivePromos(now) {
+  var list = window.TRAP_PROMOS || [];
+  var picked = { left: null, right: null };
+  for (var i = 0; i < list.length; i++) {
+    var entry = list[i];
+    var slot = entry && entry.slot;
+    if (slot !== 'left' && slot !== 'right') continue;
+    if (picked[slot]) continue;
+    if (isPromoActive(entry, now)) picked[slot] = entry;
+  }
+  return picked;
+}
+
+function clearPromoSlot(el) {
+  el.innerHTML = '';
+  el.classList.remove('is-visible');
+  el.setAttribute('hidden', '');
+}
+
+function promoPlaceholder(slot) {
+  var box = document.createElement('div');
+  box.className = 'promo-placeholder';
+  box.textContent = slot === 'right' ? 'promo right.' : 'promo left.';
+  return box;
+}
+
+function prefersReducedMotion() {
+  try {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch (e) {
+    return false;
+  }
+}
+
+function promoCaption(text) {
+  var clean = String(text).replace(/\s+/g, ' ').trim();
+  if (!clean) return null;
+
+  var caption = document.createElement('div');
+  caption.className = 'promo-caption';
+
+  if (prefersReducedMotion()) {
+    caption.classList.add('is-static');
+    caption.textContent = clean;
+    return caption;
+  }
+
+  caption.setAttribute('aria-label', clean);
+
+  var track = document.createElement('div');
+  track.className = 'promo-caption-track';
+  track.setAttribute('aria-hidden', 'true');
+
+  function group() {
+    var g = document.createElement('span');
+    g.className = 'promo-caption-group';
+    var unit = document.createElement('span');
+    unit.className = 'promo-caption-unit';
+    unit.appendChild(document.createTextNode(clean));
+    var sep = document.createElement('span');
+    sep.className = 'promo-caption-sep';
+    sep.textContent = ' · ';
+    unit.appendChild(sep);
+    g.appendChild(unit);
+    return g;
+  }
+
+  track.appendChild(group());
+  track.appendChild(group());
+  caption.appendChild(track);
+  return caption;
+}
+
+function tunePromoCaption(slotEl) {
+  var caption = slotEl.querySelector('.promo-caption');
+  if (!caption || caption.classList.contains('is-static')) return;
+  var track = caption.querySelector('.promo-caption-track');
+  var groups = caption.querySelectorAll('.promo-caption-group');
+  if (!track || groups.length < 2) return;
+  var groupA = groups[0];
+  var groupB = groups[1];
+  var unit = groupA.querySelector('.promo-caption-unit');
+  if (!unit) return;
+  var min = caption.clientWidth;
+  var guard = 0;
+  while (min > 0 && groupA.offsetWidth < min && guard < 12) {
+    groupA.appendChild(unit.cloneNode(true));
+    groupB.appendChild(unit.cloneNode(true));
+    guard++;
+  }
+  track.style.animationDuration = Math.max(20, groupA.offsetWidth / 22) + 's';
+}
+
+function promoMedia(entry) {
+  var card = document.createElement('div');
+  card.className = 'promo-card';
+
+  var img = document.createElement('img');
+  img.src = entry.image;
+  img.alt = entry.alt || '';
+  card.appendChild(img);
+
+  if (entry.caption) {
+    var cap = promoCaption(entry.caption);
+    if (cap) card.appendChild(cap);
+  }
+
+  if (!entry.link) return card;
+
+  var a = document.createElement('a');
+  a.href = entry.link;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.addEventListener('click', function () {
+    sendGtagEvent('promo_click', {
+      slot: entry.slot,
+      image: entry.image
+    });
+  });
+  a.appendChild(card);
+  return a;
+}
+
+function showPromoSlot(el, node) {
+  el.innerHTML = '';
+  el.appendChild(node);
+  el.classList.add('is-visible');
+  el.removeAttribute('hidden');
+  tunePromoCaption(el);
+}
+
+function renderPromos(now) {
+  if (now == null) now = Date.now();
+  var preview = isPromoPreview();
+  var picked = pickActivePromos(now);
+  var slots = {
+    left: document.getElementById('promo-left'),
+    right: document.getElementById('promo-right')
+  };
+  ['left', 'right'].forEach(function (slot) {
+    var el = slots[slot];
+    if (!el) return;
+    if (picked[slot]) {
+      showPromoSlot(el, promoMedia(picked[slot]));
+    } else if (preview) {
+      showPromoSlot(el, promoPlaceholder(slot));
+    } else {
+      clearPromoSlot(el);
+    }
+  });
+}
+
+function initPromos() {
+  renderPromos();
+  if (!promoRefreshTimer) {
+    promoRefreshTimer = setInterval(renderPromos, PROMO_REFRESH_MS);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', initPromos);
