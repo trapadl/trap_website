@@ -277,6 +277,11 @@ h2,h1 {
 .container p {
     font-size:21px;
 }
+.container .drinks-note {
+    font-size:14px;
+    color:rgba(255, 255, 255, 0.5);
+    margin:50px 0 0;
+}
 .btn_one {
     font-size:18px;
     font-family: 'Josefin Sans', sans-serif;
